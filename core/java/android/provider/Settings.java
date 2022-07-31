@@ -13939,6 +13939,13 @@ public final class Settings {
         public static final String AUTO_REBOOT_TIMEOUT = "settings_reboot_after_timeout";
 
         /**
+         * Time in milliseconds after which an enabled Bluetooth adapter with no connected
+         * devices is turned off, or 0 to disable. Same key as GrapheneOS.
+         * @hide
+         */
+        public static final String BLUETOOTH_AUTO_OFF = "bluetooth_off_timeout";
+
+        /**
          * Whether guest user should be removed on exit from guest mode.
          * <p>
          * Type: int

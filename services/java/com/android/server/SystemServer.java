@@ -3604,6 +3604,14 @@ public final class SystemServer implements Dumpable {
                 reportWtf("Triggering OdsignStatsLogger", e);
             }
             t.traceEnd();
+
+            t.traceBegin("SystemServerExt");
+            try {
+                com.android.server.ext.SystemServerExt.init(context);
+            } catch (Throwable e) {
+                reportWtf("Initializing SystemServerExt", e);
+            }
+            t.traceEnd();
         }, t);
 
         t.traceBegin("LockSettingsThirdPartyAppsStarted");
