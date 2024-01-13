@@ -13931,6 +13931,14 @@ public final class Settings {
         public static final String ADD_USERS_WHEN_LOCKED = "add_users_when_locked";
 
         /**
+         * Time in milliseconds after which the device is rebooted if it stays locked, or 0 to
+         * disable. The timer only runs after the device has been unlocked since boot and is
+         * reset by every unlock. Same key as GrapheneOS.
+         * @hide
+         */
+        public static final String AUTO_REBOOT_TIMEOUT = "settings_reboot_after_timeout";
+
+        /**
          * Whether guest user should be removed on exit from guest mode.
          * <p>
          * Type: int
