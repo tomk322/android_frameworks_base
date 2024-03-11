@@ -107,6 +107,8 @@ constructor(
 
     override fun getTileLabel() = mContext.getString(config.uiConfig.labelRes)
 
+    override fun isAllowedWhenLocked(action: QSTileImpl.Action) = true
+
     override fun handleClick(expandable: Expandable?) {
         handleAction(QSTileUserAction.Click(expandable))
     }
