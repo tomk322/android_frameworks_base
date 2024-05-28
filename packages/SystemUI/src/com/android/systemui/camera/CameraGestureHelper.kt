@@ -103,6 +103,11 @@ constructor(
                 intent,
                 selectedUserInteractor.getSelectedUserId(),
             )
+        // Global.keyguard_camera_allowed (default 1) replaces GrapheneOS's persist.keyguard.camera
+        if (android.provider.Settings.Global.getInt(context.contentResolver,
+                "keyguard_camera_allowed", 1) == 0 && !keyguardStateController.isUnlocked()) {
+            return
+        }
         if (CameraIntents.isSecureCameraIntent(intent) && !wouldLaunchResolverActivity) {
             uiExecutor.execute {
                 // Normally an activity will set its requested rotation animation on its window.

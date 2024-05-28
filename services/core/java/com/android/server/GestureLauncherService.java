@@ -23,6 +23,7 @@ import static com.android.internal.R.integer.config_defaultMinEmergencyGestureTa
 
 import android.app.ActivityManager;
 import android.app.ActivityOptions;
+import android.app.KeyguardManager;
 import android.app.PendingIntent;
 import android.app.StatusBarManager;
 import android.content.BroadcastReceiver;
@@ -850,6 +851,12 @@ public class GestureLauncherService extends SystemService {
     boolean handleCameraGesture(boolean useWakelock, int source) {
         Trace.traceBegin(Trace.TRACE_TAG_ACTIVITY_MANAGER, "GestureLauncher:handleCameraGesture");
         try {
+            if (Settings.Global.getInt(mContext.getContentResolver(),
+                    "keyguard_camera_allowed", 1) == 0) {
+                if (mContext.getSystemService(KeyguardManager.class).isKeyguardLocked()) {
+                    return false;
+                }
+            }
             boolean userSetupComplete = isUserSetupComplete();
             if (!userSetupComplete) {
                 if (DBG) {
