@@ -19,6 +19,8 @@ public class ExecInit {
     private ExecInit() {
     }
 
+    public static final String IS_EXEC_SPAWNED_APP_PROCESS = "IS_EXEC_SPAWNED_APP_PROCESS";
+
     /**
      * The main function called when starting a runtime application.
      *
@@ -46,7 +48,18 @@ public class ExecInit {
 
         Zygote.nativeHandleRuntimeFlags(runtimeFlags);
 
-        r.run();
+        pendingExecInit = r;
+    }
+
+    private static Runnable pendingExecInit;
+
+    static Runnable getPendingExecInit() {
+        Runnable res = pendingExecInit;
+        if (res == null) {
+            throw new IllegalStateException("pendingExecInit is null");
+        }
+        pendingExecInit = null;
+        return res;
     }
 
     /**
@@ -76,6 +89,12 @@ public class ExecInit {
         argv[4 + niceArgs] = Integer.toString(targetSdkVersion);
         argv[5 + niceArgs] = Integer.toString(runtimeFlags);
         System.arraycopy(args, 0, argv, baseArgs, args.length);
+
+        try {
+            Os.setenv(IS_EXEC_SPAWNED_APP_PROCESS, "1", true);
+        } catch (ErrnoException e) {
+            throw new RuntimeException(e);
+        }
 
         WrapperInit.preserveCapabilities();
         try {
