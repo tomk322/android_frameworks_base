@@ -19,6 +19,7 @@ package com.android.server.policy.keyguard;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.os.RemoteException;
+import android.os.SystemProperties;
 import android.util.Slog;
 
 import com.android.internal.policy.IKeyguardService;
@@ -33,6 +34,15 @@ import java.io.PrintWriter;
  */
 public class KeyguardStateMonitor extends IKeyguardStateCallback.Stub {
     private static final String TAG = "KeyguardStateMonitor";
+
+    // kernel.deny_new_usb support. The mode property is one of:
+    //   dynamic  (default) deny newly connected USB peripherals while a secure keyguard is showing,
+    //            including before the first unlock
+    //   enabled  always deny newly connected USB peripherals
+    //   disabled never deny them
+    // init mirrors DENY_NEW_USB_PROP into /proc/sys/kernel/deny_new_usb.
+    private static final String DENY_NEW_USB_MODE_PROP = "persist.security.deny_new_usb";
+    private static final String DENY_NEW_USB_PROP = "security.deny_new_usb";
 
     // These cache the current state of Keyguard to improve performance and avoid deadlock. After
     // Keyguard changes its state, it always triggers a layout in window manager. Because
@@ -90,10 +100,32 @@ public class KeyguardStateMonitor extends IKeyguardStateCallback.Stub {
 
         mCallback.onShowingChanged();
 
+        updateDenyNewUsb(showing, userId);
+
         if (showing) {
             System.gc();
             System.runFinalization();
             System.gc();
+        }
+    }
+
+    private void updateDenyNewUsb(boolean showing, int userId) {
+        final boolean deny;
+        switch (SystemProperties.get(DENY_NEW_USB_MODE_PROP, "dynamic")) {
+            case "disabled":
+                deny = false;
+                break;
+            case "enabled":
+                deny = true;
+                break;
+            default:
+                deny = showing && mLockPatternUtils.isSecure(userId);
+                break;
+        }
+        try {
+            SystemProperties.set(DENY_NEW_USB_PROP, deny ? "1" : "0");
+        } catch (RuntimeException e) {
+            Slog.e(TAG, "unable to set " + DENY_NEW_USB_PROP, e);
         }
     }
 
