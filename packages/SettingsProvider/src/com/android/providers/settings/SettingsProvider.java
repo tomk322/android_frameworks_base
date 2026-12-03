@@ -1614,11 +1614,42 @@ public class SettingsProvider extends ContentProvider {
                 forceNotify, mode, /* overrideableByRestore */ false);
     }
 
+    // Settings that are pinned to a hardened value (based on GrapheneOS's
+    // @Protected(immutableValue = ...) settings). They are (re)initialized to that value whenever
+    // the settings of a user are loaded, and only system_server itself may change them.
+    private static final ArrayMap<String, String> sImmutableGlobalSettings = new ArrayMap<>();
+    private static final ArrayMap<String, String> sImmutableSecureSettings = new ArrayMap<>();
+    static {
+        // don't allow enabling the "add users when locked" setting
+        sImmutableGlobalSettings.put(Settings.Global.ADD_USERS_WHEN_LOCKED, "0");
+        // don't allow enabling the instant apps feature
+        sImmutableGlobalSettings.put(Settings.Global.ENABLE_EPHEMERAL_FEATURE, "0");
+        sImmutableSecureSettings.put(Settings.Secure.INSTANT_APPS_ENABLED, "0");
+    }
+
+    private static boolean isImmutableSettingChangeBlocked(String name,
+            ArrayMap<String, String> immutableSettings) {
+        if (name == null || !immutableSettings.containsKey(name)) {
+            return false;
+        }
+        if (Binder.getCallingPid() == Process.myPid()) {
+            // SettingsProvider runs in system_server
+            return false;
+        }
+        Slog.w(LOG_TAG, "uid " + Binder.getCallingUid()
+                + " is not allowed to change immutable setting " + name);
+        return true;
+    }
+
     private boolean mutateGlobalSetting(String name, String value, String tag,
             boolean makeDefault, int requestingUserId, int operation, boolean forceNotify,
             int mode, boolean overrideableByRestore) {
         // Make sure the caller can change the settings - treated as secure.
         enforceHasAtLeastOnePermission(Manifest.permission.WRITE_SECURE_SETTINGS);
+
+        if (isImmutableSettingChangeBlocked(name, sImmutableGlobalSettings)) {
+            return false;
+        }
 
         // Resolve the userId on whose behalf the call is made.
         final int callingUserId = resolveCallingUserIdEnforcingPermissions(requestingUserId);
@@ -1914,6 +1945,10 @@ public class SettingsProvider extends ContentProvider {
             boolean forceNotify, int mode, boolean overrideableByRestore) {
         // Make sure the caller can change the settings.
         enforceHasAtLeastOnePermission(Manifest.permission.WRITE_SECURE_SETTINGS);
+
+        if (isImmutableSettingChangeBlocked(name, sImmutableSecureSettings)) {
+            return false;
+        }
 
         // Resolve the userId on whose behalf the call is made.
         final int callingUserId = resolveCallingUserIdEnforcingPermissions(requestingUserId);
@@ -3533,7 +3568,28 @@ public class SettingsProvider extends ContentProvider {
             // Upgrade the settings to the latest version.
             UpgradeController upgrader = new UpgradeController(userId, deviceId);
             upgrader.upgradeIfNeededLocked();
+
+            // Pin immutable settings to their hardened values
+            if (userId == UserHandle.USER_SYSTEM) {
+                initImmutableSettingsLocked(SETTINGS_TYPE_GLOBAL, userId, deviceId,
+                        sImmutableGlobalSettings);
+            }
+            initImmutableSettingsLocked(SETTINGS_TYPE_SECURE, userId, deviceId,
+                    sImmutableSecureSettings);
             return true;
+        }
+
+        private void initImmutableSettingsLocked(int type, int userId, int deviceId,
+                ArrayMap<String, String> immutableSettings) {
+            final SettingsState settingsState = getSettingsLocked(type, userId, deviceId);
+            if (settingsState == null) {
+                return;
+            }
+            for (int i = 0; i < immutableSettings.size(); i++) {
+                settingsState.insertSettingLocked(immutableSettings.keyAt(i),
+                        immutableSettings.valueAt(i), /* tag */ null, /* makeDefault */ false,
+                        SettingsState.SYSTEM_PACKAGE_NAME);
+            }
         }
 
         private void ensureSettingsStateLocked(long key) {
