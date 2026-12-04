@@ -2105,6 +2105,15 @@ public final class ProcessList implements ProcessStateController.ProcessLruUpdat
             runtimeFlags |= Zygote.getMemorySafetyRuntimeFlags(
                     definingAppInfo, app.processInfo, instructionSet, mPlatformCompat);
 
+            // Exploit protection compatibility mode (GrapheneOS): an app that breaks with the
+            // 48-bit address space or with hardened_malloc runs with a 39-bit address space and
+            // Scudo instead. Enabled per package with
+            // persist.security.exploit_compat.<package name>=true.
+            if (SystemProperties.getBoolean(
+                    "persist.security.exploit_compat." + definingAppInfo.packageName, false)) {
+                runtimeFlags |= Zygote.DISABLE_HARDENED_MALLOC | Zygote.ENABLE_COMPAT_VA_39_BIT;
+            }
+
             // the per-user SELinux context must be set
             if (TextUtils.isEmpty(app.info.seInfoUser)) {
                 Slog.wtf(ActivityManagerService.TAG, "SELinux tag not defined",
